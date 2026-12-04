@@ -6,19 +6,42 @@ const app = express();
 app.use(express.json({ limit: "25mb" }));
 
 app.post("/upload-xml", async (req, res) => {
-  const { xmlContent, fileName = "oferty.xml", ftpConfig } = req.body || {};
+  const body = req.body || {};
+  const ftpSource = body.ftpConfig || body.ftp || body;
 
-  if (!xmlContent || !ftpConfig?.host || !ftpConfig?.user || !ftpConfig?.password) {
-    return res.status(400).json({ ok: false, error: "Brak xmlContent lub danych FTP" });
+  const xmlContent =
+    body.xmlContent ||
+    body.xml ||
+    body.xml_content ||
+    body.content ||
+    "";
+
+  const fileName = body.fileName || body.file_name || "oferty.xml";
+
+  const host = ftpSource.host || ftpSource.ftp_host || "ftp.nieruchomosci-online.pl";
+  const port = Number(ftpSource.port || ftpSource.ftp_port || 21);
+  const user = ftpSource.user || ftpSource.ftp_user || "";
+  const password = ftpSource.password || ftpSource.ftp_password || "";
+
+  if (!xmlContent || !host || !user || !password) {
+    return res.status(400).json({
+      ok: false,
+      error: "Brak xmlContent lub danych FTP",
+      receivedKeys: Object.keys(body),
+      hasXml: Boolean(xmlContent),
+      hasHost: Boolean(host),
+      hasUser: Boolean(user),
+      hasPassword: Boolean(password)
+    });
   }
 
   const client = new ftp.Client();
   try {
     await client.access({
-      host: ftpConfig.host,
-      port: Number(ftpConfig.port) || 21,
-      user: ftpConfig.user,
-      password: ftpConfig.password,
+      host,
+      port,
+      user,
+      password,
       secure: false
     });
 
